@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activity Manager — isolated test workspace</title>
+<style>body{margin:0;font:14px system-ui;background:#f8fafc;color:#172033;display:flex}nav{width:310px;height:100vh;overflow:auto;border-right:1px solid #ddd;flex:none}main{padding:32px;max-width:800px}button{padding:7px;margin:3px;cursor:pointer}#results{white-space:pre-wrap}.folder{padding:15px;border-bottom:1px solid #ddd}[data-element-id=sidebar-chat-item]{position:relative;padding:12px 20px;margin:4px;background:#eef2f7;border-radius:8px}#display{padding:20px;background:white;min-height:90px}textarea{display:block;width:90%;min-height:60px}</style>
+<nav><div data-element-id="sidebar-beginning-part"><button>New chat (fixture)</button></div><div id="folders"><div class="folder"><b>Design folder</b><div data-element-id="sidebar-chat-item" data-element-key="alpha"><button data-open="alpha">Design review</button></div></div><div class="folder"><b>Operations folder</b><div data-element-id="sidebar-chat-item" data-element-key="beta"><button data-open="beta">Supplier project</button></div></div></div></nav>
+<main><h1>Isolated Activity Manager test</h1><p>Synthetic data only. No API calls. This page is separate from your TypingMind workspace.</p><p id="ready">Preparing fixture…</p>
+<button id="run">Run integration tests</button><button id="simulate">Simulate streamed response</button><button id="dark">Toggle dark mode</button>
+<div id="display"></div><pre id="results" role="status"></pre></main>
+<script>
+'use strict';
+const results=document.querySelector('#results'),prefix='tm-activity-manager:v1:';
+const log=text=>{results.textContent+=text+'\n';};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let db;const base=Date.now()-3600000;
+const msg=(text,id)=>({role:'assistant',uuid:id,content:[{type:'text',text}],createdAt:new Date(base)});
+let fixtures={alpha:{id:'alpha',chatID:'alpha',chatTitle:'Design review',folderID:'design',createdAt:new Date(base-5000),updatedAt:new Date(base),messages:[msg('Synthetic draft.','a1')]},beta:{id:'beta',chatID:'beta',chatTitle:'Supplier project',folderID:'ops',createdAt:new Date(base-5000),updatedAt:new Date(base+5000),messages:[msg('Synthetic supplier update.','b1')]}};
+async function write(c){await new Promise((res,rej)=>{const tx=db.transaction('keyval','readwrite');tx.objectStore('keyval').put(c,'CHAT_'+c.id);tx.oncomplete=res;tx.onerror=rej;});}
+async function snapshot(){return new Promise((res,rej)=>{const r=db.transaction('keyval','readonly').objectStore('keyval').getAll();r.onsuccess=()=>res(JSON.stringify(r.result));r.onerror=rej;});}
+const root=()=>document.querySelector('#tm-activity-manager')?.shadowRoot;
+const record=id=>JSON.parse(localStorage.getItem(prefix+'chat:'+id));
+const assert=(value,text)=>{if(!value)throw Error(text);log('PASS '+text);};
+const clickText=text=>{const b=[...root().querySelectorAll('button')].find(b=>b.textContent.trim()===text);if(!b)throw Error('Button not found: '+text);b.click();};
+function display(){const id=new URLSearchParams(location.hash.slice(1)).get('chat')||'alpha';const c=fixtures[id];const host=document.querySelector('#display');host.replaceChildren();if(!c)return;const h=document.createElement('h2');h.textContent=c.chatTitle;const body=document.createElement('div');body.dataset.elementId='ai-response';body.dataset.messageUuid=c.messages.at(-1).uuid;body.textContent=c.messages.at(-1).content[0].text;host.append(h,body);}
+window.addEventListener('hashchange',display);document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{location.hash='chat='+b.dataset.open;display();});
+document.querySelector('#dark').onclick=()=>{document.documentElement.style.colorScheme=document.documentElement.style.colorScheme==='dark'?'light':'dark';document.body.style.background=document.documentElement.style.colorScheme==='dark'?'#101722':'#f8fafc';document.body.style.color=document.documentElement.style.colorScheme==='dark'?'#eef2f7':'#172033';};
+(async()=>{
+ if(location.hostname==='www.typingmind.com'||location.hostname==='typingmind.com')throw Error('Refusing to run test fixture on the live TypingMind origin');
+ db=await new Promise((res,rej)=>{const q=indexedDB.open('keyval-store',1);q.onupgradeneeded=()=>q.result.createObjectStore('keyval');q.onsuccess=()=>res(q.result);q.onerror=rej;});
+ for(const key of Object.keys(localStorage))if(key.startsWith(prefix))localStorage.removeItem(key);
+ await write(fixtures.alpha);await write(fixtures.beta);
+ localStorage.setItem(prefix+'settings',JSON.stringify({autoRead:false}));
+ location.hash='chat=alpha';display();
+ const script=document.createElement('script');script.src='activity-manager.js';script.onload=()=>document.querySelector('#ready').textContent='Fixture ready — synthetic data only';document.head.appendChild(script);
+})();
+document.querySelector('#run').onclick=async()=>{
+ const button=document.querySelector('#run');button.disabled=true;results.textContent='';
+ try {
+  await wait(2000);const a=window.TypingMindActivityManager;await a.refresh();const before=await snapshot();const folderBefore=document.querySelectorAll('.folder').length;
+  assert(root().querySelectorAll('.row').length===2,'Global Recents includes chats from both folders');
+  assert(root().querySelector('.chat').textContent.includes('Supplier project'),'Recents sorts by update time, not folder');
+  assert(document.querySelectorAll('[data-tmam-indicator]').length===2,'Folder indicators attach by stable chat ID');
+  assert(record('alpha').status==='unknown'&&!record('alpha').unread,'Historical responses baseline without false unread alerts');
+  root().querySelector('[aria-label="Manage Design review"]').click();clickText('On hold');
+  assert(record('alpha').status==='hold'&&record('alpha').auto===false,'Manual status locks automatic classification');
+  root().querySelector('[aria-label="Manage Design review"]').click();clickText('Pin priority conversation');
+  assert(record('alpha').pin&&root().textContent.includes('Pinned · 1'),'Priority pin is independent of native folders');
+  root().querySelector('[aria-label="Manage Design review"]').click();clickText('Mark as unread');
+  assert(record('alpha').unread,'Manual unread state persists');
+  clickText('Unread responses · 1');assert(root().querySelectorAll('.list .row').length===1,'Unread dashboard filter spans all folders');clickText('All chats');
+  root().querySelector('[aria-label="Manage Design review"]').click();clickText('Mark as read');
+  assert(!record('alpha').unread,'Manual read clears unread state');
+  assert(await snapshot()===before,'Manual controls do not alter a single byte of the core chat records');
+  assert(document.querySelectorAll('.folder').length===folderBefore,'Native folders preserved');
+  // Restart the extension while keeping its local metadata.
+  a.destroy();assert(!document.querySelector('#tm-activity-manager')&&!document.querySelector('[data-tmam-indicator]'),'Destroy removes all injected UI and indicators');
+  a.start(window);await wait(2000);await a.refresh();assert(record('alpha').pin&&record('alpha').status==='hold','Manual status and pin survive extension restart');
+  root().querySelector('[aria-label="Manage Design review"]').click();clickText('Re-enable automatic classification');
+  assert(record('alpha').auto&&record('alpha').status==='review','Automatic classification can be restored');
+  const change={...fixtures.beta,updatedAt:new Date(),messages:[...fixtures.beta.messages,msg('Please confirm the delivery date.','b2')]};fixtures.beta=change;await write(change);await a.refresh();
+  assert(!record('beta').unread,'Unsettled saved response is not announced prematurely');await wait(8500);await a.refresh();
+  assert(record('beta').status==='action'&&record('beta').unread,'New settled input request becomes red and unread');
+  assert(root().querySelector('.list:not(.pins) .chat').textContent.includes('Supplier project'),'Updated conversation moves to top');
+  const afterOwnFixtureChange=await snapshot();await a.refresh();assert(await snapshot()===afterOwnFixtureChange,'Automatic detection is read-only');
+  const hostile={...fixtures.beta,chatTitle:'<img src=x onerror=alert(1)>',updatedAt:new Date()};await write(hostile);await a.refresh();assert(!root().querySelector('img'),'Untrusted chat titles render as text, not HTML');
+  await write(fixtures.beta);await a.refresh();
+  root().querySelector('[aria-label="Activity Manager settings"]').click();clickText('Disable now');assert(!document.querySelector('[data-tmam-indicator]'),'Disable removes folder indicators');assert(root().textContent.includes('disabled'),'Disabled state offers a visible restart control');
+  clickText('Activity Manager disabled · Enable');await wait(1800);assert(document.querySelectorAll('[data-tmam-indicator]').length===2,'Re-enable restores functionality');
+  log('ALL INTEGRATION TESTS PASSED');
+ }catch(e){log('FAIL '+e.message);console.error(e);}finally{button.disabled=false;}
+};
+document.querySelector('#simulate').onclick=async()=>{
+ const id='alpha';location.hash='chat='+id;display();await wait(2500);
+ const stop=document.createElement('button');stop.setAttribute('aria-label','Stop generating');stop.textContent='Stop generating (fixture)';document.querySelector('#display').appendChild(stop);
+ const node=document.querySelector('[data-element-id="ai-response"]');node.dataset.messageUuid='stream-1';
+ for(const t of ['Preparing','Preparing your','Preparing your synthetic result.']){node.textContent=t;await wait(1800);}
+ const c={...fixtures.alpha,updatedAt:new Date(),messages:[...fixtures.alpha.messages,msg('Synthetic result ready for review.','stream-1')]};fixtures.alpha=c;await write(c);node.textContent=c.messages.at(-1).content[0].text;stop.remove();
+ await wait(18000);await window.TypingMindActivityManager.refresh();log('Stream simulation: '+record(id).status+'; unread='+record(id).unread);
+};
+</script></html>

@@ -1,0 +1,9 @@
+{
+  "name": "typingmind-activity-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-only activity dashboard for TypingMind",
+  "license": "MIT",
+  "scripts": { "test": "node --test activity-manager.test.js", "check": "node --check activity-manager.js" },
+  "engines": { "node": ">=20" }
+}
