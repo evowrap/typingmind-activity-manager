@@ -15,6 +15,8 @@ https://evowrap.github.io/typingmind-activity-manager/activity-manager.js
 3. Paste the URL above, install, and restart/reload TypingMind.
 4. Open Chats. Activity appears near the top of the sidebar. The gear opens settings.
 
+The verified installation uses `?v=1.0.0-final` on the URL to bypass previously cached development assets. The base URL above remains the stable endpoint.
+
 The extension is executable JavaScript with full application privileges. Review `activity-manager.js` before installing. Only install this repository's verified URL. Hosting serves public source code; the extension never sends your chats to GitHub or another service.
 
 ## What it does

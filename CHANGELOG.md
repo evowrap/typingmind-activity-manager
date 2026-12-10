@@ -12,3 +12,6 @@
 - Optional generic desktop notifications with deduplication and throttling.
 - Feature controls, collapsible panels, metadata export/restore, disable/uninstall guidance.
 - Unit tests and isolated synthetic browser integration fixture.
+
+- Fixed concurrent refresh requests and matched light/dark sidebar colours.
+- Published on GitHub Pages, passed 22 unit tests and 26 browser checks, and verified installation in the Mac PWA.
