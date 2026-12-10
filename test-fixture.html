@@ -33,7 +33,7 @@ document.querySelector('#dark').onclick=()=>{document.documentElement.style.colo
 document.querySelector('#run').onclick=async()=>{
  const button=document.querySelector('#run');button.disabled=true;results.textContent='';
  try {
-  await wait(2000);const a=window.TypingMindActivityManager;await a.refresh();const before=await snapshot();const folderBefore=document.querySelectorAll('.folder').length;
+  await wait(2000);const a=window.TypingMindActivityManager;await a.refresh();const source=await fetch('activity-manager.js',{cache:'no-store'});assert(source.ok,'Hosted extension returns HTTP success');assert(/(?:application|text)\/javascript/.test(source.headers.get('Content-Type')||''),'Hosted script uses JavaScript MIME type');assert(source.headers.get('Access-Control-Allow-Origin')==='*','Hosted script permits cross-origin loading');const before=await snapshot();const folderBefore=document.querySelectorAll('.folder').length;
   assert(root().querySelectorAll('.row').length===2,'Global Recents includes chats from both folders');
   assert(root().querySelector('.chat').textContent.includes('Supplier project'),'Recents sorts by update time, not folder');
   assert(document.querySelectorAll('[data-tmam-indicator]').length===2,'Folder indicators attach by stable chat ID');
@@ -54,8 +54,8 @@ document.querySelector('#run').onclick=async()=>{
   a.start(window);await wait(2000);await a.refresh();assert(record('alpha').pin&&record('alpha').status==='hold','Manual status and pin survive extension restart');
   root().querySelector('[aria-label="Manage Design review"]').click();clickText('Re-enable automatic classification');
   assert(record('alpha').auto&&record('alpha').status==='review','Automatic classification can be restored');
-  const change={...fixtures.beta,updatedAt:new Date(),messages:[...fixtures.beta.messages,msg('Please confirm the delivery date.','b2')]};fixtures.beta=change;await write(change);await a.refresh();
-  assert(!record('beta').unread,'Unsettled saved response is not announced prematurely');await wait(8500);await a.refresh();
+  const change={...fixtures.beta,updatedAt:new Date(),messages:[...fixtures.beta.messages,msg('Please confirm the delivery date.','b2')]};fixtures.beta=change;await write(change);await Promise.all([a.refresh(),a.refresh()]);
+  assert(!record('beta').unread,'Unsettled saved response is not announced prematurely');await wait(9500);await a.refresh();
   assert(record('beta').status==='action'&&record('beta').unread,'New settled input request becomes red and unread');
   assert(root().querySelector('.list:not(.pins) .chat').textContent.includes('Supplier project'),'Updated conversation moves to top');
   const afterOwnFixtureChange=await snapshot();await a.refresh();assert(await snapshot()===afterOwnFixtureChange,'Automatic detection is read-only');

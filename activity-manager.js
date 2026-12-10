@@ -182,7 +182,7 @@
     const signal=abort.signal;
     const records=Object.create(null), chats=new Map(), pending=new Map();
     let settings, rootEl, shadow, panel, list, counts, note, settingsDialog, detailDialog, timer;
-    let stopped=false, busy=false, scanAt=0, current='', currentSince=0, domSignature='', changedAt=0;
+    let stopped=false, inflight=null, scanAt=0, current='', currentSince=0, domSignature='', changedAt=0;
     let filter='all', shown=100, error='', renderKey='', readCandidate='', readSince=0, unreadSuppressed='';
     let notificationAt=0, lastScan=0, activeIDs=new Map();
     const parse = key => { try { return JSON.parse(w.localStorage.getItem(key)); } catch (_) { return null; } };
@@ -237,9 +237,13 @@
       if(w.navigator.locks)w.navigator.locks.request('tmam-notifications',send).catch(()=>{});
       else send();
     }
-    async function refresh(force=false) {
-      if(stopped || busy || !settings.enabled)return;
-      busy=true;
+    function refresh(force=false) {
+      if(stopped || !settings.enabled)return Promise.resolve();
+      if(inflight)return force ? inflight.then(()=>refresh(true)) : inflight;
+      inflight=scan(force).finally(()=>{inflight=null;});
+      return inflight;
+    }
+    async function scan(force) {
       try {
         const now=Date.now(), a=activity(now);
         const full=force || now-scanAt>(d.visibilityState==='hidden'?30000:15000);
@@ -265,7 +269,6 @@
         }
         error=''; render();decorate();markVisibleRead(a,now);
       } catch(e) {error=e.message || 'Chat storage unavailable';render(true);}
-      finally {busy=false;}
     }
     function markVisibleRead(a,now) {
       if(!settings.unread || !settings.autoRead || !settings.enabled || a.active || unreadSuppressed===a.id ||
@@ -310,6 +313,8 @@
       }
       if(anchor) {if(rootEl.parentNode!==anchor)anchor.appendChild(rootEl);rootEl.className='';rootEl.style.cssText='display:block;width:100%;';}
       else {if(!rootEl.isConnected)d.body.appendChild(rootEl);rootEl.className='floating';rootEl.style.cssText='position:fixed;left:12px;bottom:12px;width:300px;max-width:calc(100vw - 24px);z-index:1000;';}
+      const ink=w.getComputedStyle(anchor || d.body).color.match(/\d+/g);
+      rootEl.style.colorScheme=ink && (Number(ink[0])+Number(ink[1])+Number(ink[2]))/3>150?'dark':'light';
     }
     function ago(ms) {if(!ms)return 'Time unknown';const n=Math.max(0,Date.now()-ms);if(n<60000)return 'Just now';if(n<3600000)return Math.floor(n/60000)+'m ago';if(n<86400000)return Math.floor(n/3600000)+'h ago';return Math.floor(n/86400000)+'d ago';}
     function row(c) {
@@ -419,14 +424,14 @@
     return runtime;
   }
   const CSS=`
-    :host{font:12px/1.4 system-ui,-apple-system,sans-serif;color:inherit;color-scheme:light dark}*{box-sizing:border-box}
+    :host{font:12px/1.4 system-ui,-apple-system,sans-serif;color:inherit;color-scheme:inherit}*{box-sizing:border-box}
     .panel{margin:6px 6px 2px;padding:8px;border:1px solid #94a3b83b;border-radius:12px;background:color-mix(in srgb,Canvas 94%,transparent);color:CanvasText;max-height:58vh;overflow:auto}
     button,a,input,summary{font:inherit}button{color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 7px;text-align:left;cursor:pointer}
     button:hover,a:hover{background:color-mix(in srgb,CanvasText 8%,transparent)}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #3b82f6;outline-offset:1px}
     button[aria-pressed=true]{background:#3b82f61a;border-color:#3b82f6}.heading{display:flex;align-items:center;justify-content:space-between;gap:6px}.heading>button:first-child{font-weight:700;font-size:13px}
-    .subheading{font-size:11px;font-weight:600;margin-top:4px}.counts{display:grid;grid-template-columns:1fr 1fr;gap:2px}.counts button{display:flex;align-items:center;gap:5px;font-size:10px;padding:4px}.counts button span:not(.dot){flex:1}.counts b{font-variant-numeric:tabular-nums}
+    .subheading{font-size:11px;font-weight:600;margin-top:4px}.counts{display:grid;grid-template-columns:1fr 1fr;gap:2px}.counts button{display:flex;align-items:center;gap:5px;font-size:11px;padding:4px}.counts button span:not(.dot){flex:1}.counts b{font-variant-numeric:tabular-nums}
     .dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}.toolbar{display:flex;justify-content:space-between;margin:5px 0;font-size:10px;opacity:.8}
-    summary{cursor:pointer;font-weight:600;padding:4px}.list{max-height:280px;overflow:auto;overscroll-behavior:contain}.pins{max-height:140px}.row{display:flex;align-items:center;gap:3px;min-height:42px;border-radius:6px}.row:hover{background:#94a3b815}.state{padding:8px 4px}.chat{display:flex;flex:1;flex-direction:column;min-width:0;color:inherit;text-decoration:none;padding:3px;border-radius:4px}.title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}.meta{font-size:9px;opacity:.7}.more{font-size:17px;padding:3px}.unread{color:#3b82f6}.unread-title .title{font-weight:700}.footnote{font-size:9px;opacity:.6;margin:6px 0 0}.notice{font-size:11px;opacity:.8;overflow-wrap:anywhere}
+    summary{cursor:pointer;font-weight:600;padding:4px}.list{max-height:280px;overflow:auto;overscroll-behavior:contain}.pins{max-height:140px}.row{display:flex;align-items:center;gap:3px;min-height:42px;border-radius:6px}.row:hover{background:#94a3b815}.state{padding:8px 4px}.chat{display:flex;flex:1;flex-direction:column;min-width:0;color:inherit;text-decoration:none;padding:3px;border-radius:4px}.title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.meta{font-size:9px;opacity:.7}.more{font-size:17px;padding:3px}.unread{color:#3b82f6}.unread-title .title{font-weight:700}.footnote{font-size:9px;opacity:.6;margin:6px 0 0}.notice{font-size:11px;opacity:.8;overflow-wrap:anywhere}
     .modal{color:CanvasText;background:Canvas;width:440px;max-width:calc(100vw - 24px);max-height:85vh;overflow:auto;padding:18px;border:1px solid #94a3b84d;border-radius:14px;box-shadow:0 18px 80px #0005}.modal::backdrop{background:#0006}.modal h2{font-size:16px;margin:0;overflow-wrap:anywhere}.modal>button{display:block;margin:6px 0;border-color:#94a3b84d;width:100%}.status-options{display:grid;grid-template-columns:1fr 1fr;gap:4px}.status-options button{display:flex;align-items:center;gap:8px;border-color:#94a3b83b}.setting{display:flex;align-items:center;gap:8px;margin:10px 0}.setting input[type=number]{width:65px;margin-left:auto}.setting input[type=file]{width:180px}.modal textarea{width:100%;height:170px;padding:8px;font-size:11px}.modal details{margin:14px 0}.modal input{accent-color:#3b82f6}
   `;
   return { version:VERSION, start, destroy:()=>runtime?.destroy(), refresh:()=>runtime?.refresh(),
