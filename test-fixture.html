@@ -28,12 +28,12 @@ document.querySelector('#dark').onclick=()=>{document.documentElement.style.colo
  await write(fixtures.alpha);await write(fixtures.beta);
  localStorage.setItem(prefix+'settings',JSON.stringify({autoRead:false}));
  location.hash='chat=alpha';display();
- const script=document.createElement('script');script.src='activity-manager.js';script.onload=()=>document.querySelector('#ready').textContent='Fixture ready — synthetic data only';document.head.appendChild(script);
+ const script=document.createElement('script');script.src='activity-manager.js?v=1.0.0-final';script.onload=()=>document.querySelector('#ready').textContent='Fixture ready — synthetic data only';document.head.appendChild(script);
 })();
 document.querySelector('#run').onclick=async()=>{
  const button=document.querySelector('#run');button.disabled=true;results.textContent='';
  try {
-  await wait(2000);const a=window.TypingMindActivityManager;await a.refresh();const source=await fetch('activity-manager.js',{cache:'no-store'});assert(source.ok,'Hosted extension returns HTTP success');assert(/(?:application|text)\/javascript/.test(source.headers.get('Content-Type')||''),'Hosted script uses JavaScript MIME type');assert(source.headers.get('Access-Control-Allow-Origin')==='*','Hosted script permits cross-origin loading');const before=await snapshot();const folderBefore=document.querySelectorAll('.folder').length;
+  await wait(2000);const a=window.TypingMindActivityManager;await a.refresh();assert(root().host.style.colorScheme==='light','Current release asset loaded with adaptive theme');const source=await fetch('activity-manager.js?v=1.0.0-final',{cache:'no-store'});assert(source.ok,'Hosted extension returns HTTP success');assert(/(?:application|text)\/javascript/.test(source.headers.get('Content-Type')||''),'Hosted script uses JavaScript MIME type');assert(source.headers.get('Access-Control-Allow-Origin')==='*','Hosted script permits cross-origin loading');const before=await snapshot();const folderBefore=document.querySelectorAll('.folder').length;
   assert(root().querySelectorAll('.row').length===2,'Global Recents includes chats from both folders');
   assert(root().querySelector('.chat').textContent.includes('Supplier project'),'Recents sorts by update time, not folder');
   assert(document.querySelectorAll('[data-tmam-indicator]').length===2,'Folder indicators attach by stable chat ID');
