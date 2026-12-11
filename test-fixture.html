@@ -28,12 +28,12 @@ document.querySelector('#dark').onclick=()=>{document.documentElement.style.colo
  await write(fixtures.alpha);await write(fixtures.beta);
  localStorage.setItem(prefix+'settings',JSON.stringify({autoRead:false}));
  location.hash='chat=alpha';display();
- const script=document.createElement('script');script.src='activity-manager.js?v=1.0.0-final';script.onload=()=>document.querySelector('#ready').textContent='Fixture ready — synthetic data only';document.head.appendChild(script);
+ const script=document.createElement('script');script.src='activity-manager.js?v=1.0.1';script.onload=()=>document.querySelector('#ready').textContent='Fixture ready — synthetic data only';document.head.appendChild(script);
 })();
 document.querySelector('#run').onclick=async()=>{
  const button=document.querySelector('#run');button.disabled=true;results.textContent='';
  try {
-  await wait(2000);const a=window.TypingMindActivityManager;await a.refresh();assert(root().host.style.colorScheme==='light','Current release asset loaded with adaptive theme');const source=await fetch('activity-manager.js?v=1.0.0-final',{cache:'no-store'});assert(source.ok,'Hosted extension returns HTTP success');assert(/(?:application|text)\/javascript/.test(source.headers.get('Content-Type')||''),'Hosted script uses JavaScript MIME type');assert(source.headers.get('Access-Control-Allow-Origin')==='*','Hosted script permits cross-origin loading');const before=await snapshot();const folderBefore=document.querySelectorAll('.folder').length;
+  await wait(2000);const a=window.TypingMindActivityManager;await a.refresh();assert(a.version==='1.0.1'&&root().host.style.colorScheme==='light','Current release asset loaded with adaptive theme');const source=await fetch('activity-manager.js?v=1.0.1',{cache:'no-store'});assert(source.ok,'Hosted extension returns HTTP success');assert(/(?:application|text)\/javascript/.test(source.headers.get('Content-Type')||''),'Hosted script uses JavaScript MIME type');assert(source.headers.get('Access-Control-Allow-Origin')==='*','Hosted script permits cross-origin loading');const before=await snapshot();const folderBefore=document.querySelectorAll('.folder').length;
   assert(root().querySelectorAll('.row').length===2,'Global Recents includes chats from both folders');
   assert(root().querySelector('.chat').textContent.includes('Supplier project'),'Recents sorts by update time, not folder');
   assert(document.querySelectorAll('[data-tmam-indicator]').length===2,'Folder indicators attach by stable chat ID');
@@ -49,6 +49,24 @@ document.querySelector('#run').onclick=async()=>{
   assert(!record('alpha').unread,'Manual read clears unread state');
   assert(await snapshot()===before,'Manual controls do not alter a single byte of the core chat records');
   assert(document.querySelectorAll('.folder').length===folderBefore,'Native folders preserved');
+  // Settings and other sections remove the native sidebar mount point.
+  const anchor=document.querySelector('[data-element-id="sidebar-beginning-part"]');
+  const nativeParent=anchor.parentNode, nextNative=anchor.nextSibling;
+  const originalHost=root().host;
+  root().querySelector('[aria-label="Activity Manager settings"]').click();
+  const openDialog=root().querySelector('dialog[open]');
+  anchor.remove();await a.refresh();
+  assert(!document.querySelector('#tm-activity-manager')&&!originalHost.isConnected,'Settings has no floating Activity overlay');
+  assert(!openDialog.open,'Leaving Chats closes extension dialogs');
+  nativeParent.insertBefore(anchor,nextNative);await a.refresh();
+  assert(root().host===originalHost&&root().host.parentNode===anchor&&document.querySelectorAll('#tm-activity-manager').length===1,'Returning to Chats restores exactly one panel in its sidebar');
+  assert(record('alpha').pin&&record('alpha').status==='hold','Navigation preserves statuses and pins');
+  // Starting while Settings is open must also leave its UI unobstructed.
+  a.destroy();anchor.remove();a.start(window);await a.refresh();
+  assert(!document.querySelector('#tm-activity-manager'),'Starting outside Chats creates no floating panel');
+  nativeParent.insertBefore(anchor,nextNative);await a.refresh();
+  assert(root()?.host.parentNode===anchor&&root().querySelectorAll('.row').length>0,'Chat sidebar initializes after starting in Settings');
+  assert(await snapshot()===before,'Section navigation leaves core conversations unchanged');
   // Restart the extension while keeping its local metadata.
   a.destroy();assert(!document.querySelector('#tm-activity-manager')&&!document.querySelector('[data-tmam-indicator]'),'Destroy removes all injected UI and indicators');
   a.start(window);await wait(2000);await a.refresh();assert(record('alpha').pin&&record('alpha').status==='hold','Manual status and pin survive extension restart');

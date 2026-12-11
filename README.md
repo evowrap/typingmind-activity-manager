@@ -15,7 +15,7 @@ https://evowrap.github.io/typingmind-activity-manager/activity-manager.js
 3. Paste the URL above, install, and restart/reload TypingMind.
 4. Open Chats. Activity appears near the top of the sidebar. The gear opens settings.
 
-The verified installation uses `?v=1.0.0-final` on the URL to bypass previously cached development assets. The base URL above remains the stable endpoint.
+The verified installation uses `?v=1.0.1` on the URL to bypass previously cached development assets. The base URL above remains the stable endpoint.
 
 The extension is executable JavaScript with full application privileges. Review `activity-manager.js` before installing. Only install this repository's verified URL. Hosting serves public source code; the extension never sends your chats to GitHub or another service.
 
@@ -90,7 +90,7 @@ TypingMind documents DOM identifiers and local storage access, but **does not do
 - Local language rules are deliberately narrow and English-oriented. Use manual overrides for ambiguous cases.
 - Multi-model/branched messages are represented by the latest saved top-level assistant response; individual branches are not separately managed.
 - Initial installation baselines historic responses as read/unclassified. It cannot recover previous unread history.
-- A TypingMind schema/DOM change may require an adapter update. Missing storage fails visibly without creating or writing a database. If no sidebar is present, the Activity panel is available as a small floating panel.
+- A TypingMind schema/DOM change may require an adapter update. Missing storage fails visibly without creating or writing a database. Activity appears only inside the native chat sidebar. In Settings and other sections without that sidebar, its panel and dialogs are hidden; returning to Chats restores the panel.
 - The extension is available while the app is open. Desktop notification delivery depends on browser/macOS permission and background restrictions.
 
 ## Disable, uninstall and recovery
@@ -122,7 +122,7 @@ Open the [isolated browser test](https://evowrap.github.io/typingmind-activity-m
 
 GitHub Pages serves the root of the `main` branch. The `.js` resource must return JavaScript MIME type and cross-origin permission. Do not use raw.githubusercontent.com as the install URL: raw responses may have the wrong MIME type for an executable extension.
 
-Updates to `main` update the stable script URL after Pages deployment. After updating, reload TypingMind. If it retains a cached version, reinstall with a version query such as `?v=1.0.0`. Review public changes before upgrading. The script has no remote loader or runtime dependency.
+Updates to `main` update the stable script URL after Pages deployment. After updating, reload TypingMind. If it retains a cached version, reinstall with a version query such as `?v=1.0.1`. Review public changes before upgrading. The script has no remote loader or runtime dependency.
 
 ## References
 

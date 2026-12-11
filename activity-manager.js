@@ -1,4 +1,4 @@
-/* TypingMind Activity Manager v1.0.0 | MIT | No network requests or API keys. */
+/* TypingMind Activity Manager v1.0.1 | MIT | No network requests or API keys. */
 (function (root, factory) {
   'use strict';
   const api = factory();
@@ -10,7 +10,7 @@
   }
 })(typeof window !== 'undefined' ? window : this, function () {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const PREFIX = 'tm-activity-manager:v1:';
   const STATUSES = Object.freeze({
     action: { label: 'Action required', color: '#ef4444' },
@@ -311,9 +311,16 @@
         const style=el('style'); style.textContent=CSS;shadow.appendChild(style);
         panel=el('div',null,'panel');shadow.appendChild(panel);
       }
-      if(anchor) {if(rootEl.parentNode!==anchor)anchor.appendChild(rootEl);rootEl.className='';rootEl.style.cssText='display:block;width:100%;';}
-      else {if(!rootEl.isConnected)d.body.appendChild(rootEl);rootEl.className='floating';rootEl.style.cssText='position:fixed;left:12px;bottom:12px;width:300px;max-width:calc(100vw - 24px);z-index:1000;';}
-      const ink=w.getComputedStyle(anchor || d.body).color.match(/\d+/g);
+      // Other application sections have no chat sidebar. Keep our UI detached
+      // there, including top-layer dialogs, rather than covering native controls.
+      if(!anchor) {
+        shadow.querySelectorAll('dialog[open]').forEach(modal=>modal.close());
+        rootEl.remove();
+        return;
+      }
+      if(rootEl.parentNode!==anchor)anchor.appendChild(rootEl);
+      rootEl.style.cssText='display:block;width:100%;';
+      const ink=w.getComputedStyle(anchor).color.match(/\d+/g);
       rootEl.style.colorScheme=ink && (Number(ink[0])+Number(ink[1])+Number(ink[2]))/3>150?'dark':'light';
     }
     function ago(ms) {if(!ms)return 'Time unknown';const n=Math.max(0,Date.now()-ms);if(n<60000)return 'Just now';if(n<3600000)return Math.floor(n/60000)+'m ago';if(n<86400000)return Math.floor(n/3600000)+'h ago';return Math.floor(n/86400000)+'d ago';}
@@ -415,7 +422,7 @@
       settingsDialog.appendChild(button('Disable now',()=>{settings.enabled=false;persistSettings();settingsDialog.close();render(true);decorate();}));
     }
     w.addEventListener('storage',e=>{if(e.key===PREFIX+'settings'){settings=validSettings(parse(e.key));render(true);decorate();}else if(e.key?.startsWith(PREFIX+'chat:')){const id=e.key.slice((PREFIX+'chat:').length),r=validRecord(parse(e.key));if(r)records[id]=r;render(true);decorate();}},{signal});
-    w.addEventListener('hashchange',()=>{readCandidate='';renderKey='';refresh();},{signal});
+    w.addEventListener('hashchange',()=>{readCandidate='';renderKey='';mount();refresh();},{signal});
     d.addEventListener('visibilitychange',()=>{readCandidate='';if(d.visibilityState==='visible')refresh(true);},{signal});
     const tick=()=>{if(stopped)return;mount();if(settings.enabled){refresh();decorate();}timer=w.setTimeout(tick,d.visibilityState==='hidden'?5000:1500);};
     runtime={destroy(){stopped=true;abort.abort();w.clearTimeout(timer);rootEl?.remove();d.querySelectorAll('[data-tmam-indicator]').forEach(n=>n.remove());},
