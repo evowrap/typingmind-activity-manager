@@ -1,6 +1,16 @@
 # Validation record
 
-Date: 10 December 2026. Release: 1.0.0.
+## 1.0.1 — 11 December 2026
+
+- Syntax check and all 22 Node unit/security tests passed.
+- All 33 browser integration assertions passed on the exact `?v=1.0.1` GitHub Pages asset before updating the live app.
+- Seven new regression assertions cover leaving Chats, closing extension dialogs, restoring exactly one sidebar panel, preserving status/pins, starting without a sidebar, subsequent mounting, and unchanged core records.
+- Updated the existing Mac TypingMind extension URL to `?v=1.0.1` and restarted through its own UI.
+- Live DOM confirmed version 1.0.1 with exactly one panel inside `sidebar-beginning-part` in Chats, zero panels in Settings, and successful restoration when returning to Chats.
+- Settings → Extensions remains accessible and shows the new URL after restart. Visually checked App Data & Storage with the entire Settings navigation unobstructed.
+- Existing dashboard counts and folders retained. No model requests or core database writes.
+
+## Original 1.0.0 verification — 10 December 2026
 
 ## Passed
 
@@ -27,7 +37,7 @@ Date: 10 December 2026. Release: 1.0.0.
 The installed URL includes a cache-version suffix to avoid retaining an earlier development asset:
 
 ```
-https://evowrap.github.io/typingmind-activity-manager/activity-manager.js?v=1.0.0-final
+https://evowrap.github.io/typingmind-activity-manager/activity-manager.js?v=1.0.1
 ```
 
 The stable unversioned endpoint is also available:
